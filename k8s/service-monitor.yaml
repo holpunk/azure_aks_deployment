@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: spring-boot-app-monitor
+  # The namespace where your application is running
+  namespace: default
+  labels:
+    # This label must match the 'serviceMonitorSelector' in the Prometheus configuration
+    # The kube-prometheus-stack chart uses this default selector.
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      # This label must match the label on your application's service
+      app: spring-boot-app
+  endpoints:
+  - port: "http" # The name of the port in your service definition
+    path: /actuator/prometheus # The path where prometheus metrics are exposed
+    interval: 15s # Scrape interval

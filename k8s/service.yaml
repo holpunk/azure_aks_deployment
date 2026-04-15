@@ -3,10 +3,10 @@ kind: Service
 metadata:
   name: spring-boot-app-service
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: spring-boot-app
   ports:
     - protocol: TCP
-      port: 80
+      port: 8080
       targetPort: 8080

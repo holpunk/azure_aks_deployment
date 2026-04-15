@@ -3,12 +3,20 @@ resource "azurerm_resource_group" "rg" {
   location = var.location
 }
 
+resource "azurerm_log_analytics_workspace" "log_analytics" {
+  name                = "${var.cluster_name}-logs"
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+}
+
 resource "azurerm_container_registry" "acr" {
   name                = var.acr_name
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
-  sku                 = "Basic"
-  admin_enabled       = true
+  sku                 = "Standard" # Standard SKU is recommended for production
+  admin_enabled       = false    # admin_enabled is not recommended for production
 }
 
 resource "azurerm_kubernetes_cluster" "aks" {
@@ -19,7 +27,7 @@ resource "azurerm_kubernetes_cluster" "aks" {
 
   default_node_pool {
     name       = "default"
-    node_count = 2
+    node_count = 3 # Recommended to have at least 3 nodes for production
     vm_size    = "Standard_DS2_v2"
   }
 
@@ -27,8 +35,12 @@ resource "azurerm_kubernetes_cluster" "aks" {
     type = "SystemAssigned"
   }
 
+  oms_agent {
+    log_analytics_workspace_id = azurerm_log_analytics_workspace.log_analytics.id
+  }
+
   tags = {
-    Environment = "Development"
+    Environment = "Production"
   }
 }
 

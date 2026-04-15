@@ -6,7 +6,7 @@ set -e
 IMAGE_NAME="spring-boot-app"
 
 echo "========================================="
-echo "  Deploying Spring Boot App to Azure AKS "
+echo "  Deploying Multi-Service App to Azure AKS "
 echo "========================================="
 
 # 1. Login to Azure (if not already logged in)
@@ -32,22 +32,77 @@ ACR_LOGIN_SERVER=$(terraform -chdir=terraform output -raw acr_login_server)
 echo "Getting AKS Credentials..."
 az aks get-credentials --resource-group $RESOURCE_GROUP --name $CLUSTER_NAME --overwrite-existing
 
-# 5. Build the Docker image using ACR Tasks (no local Docker daemon required)
-echo "Building Docker image..."
+# 5. Install Helm if not already installed
+if ! [ -x "$(command -v helm)" ]; then
+  echo "Helm not found. Installing Helm..."
+  curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+fi
+
+# 6. Add and install the NGINX Ingress Controller via Helm
+echo "Installing NGINX Ingress Controller..."
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm repo update
+helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
+  --namespace ingress-basic --create-namespace \
+  --set controller.replicaCount=2 \
+  --set controller.nodeSelector."kubernetes\.io/os"=linux \
+  --set defaultBackend.nodeSelector."kubernetes\.io/os"=linux
+
+# 7. Add and install the Prometheus and Grafana monitoring stack
+echo "Installing Prometheus and Grafana..."
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
+  --namespace monitoring --create-namespace
+
+# 8. Build the main Spring Boot Docker image
+echo "Building Docker image for the main application..."
 az acr build --registry $ACR_NAME --image $IMAGE_NAME:latest .
 
-# 6. Update the deployment manifest with the newly created ACR login server
-echo "Updating Kubernetes deployment manifest with the correct ACR repository..."
-# Using perl for cross-platform in-place replacement
-perl -pi -e "s#<ACR_LOGIN_SERVER>#$ACR_LOGIN_SERVER#g" k8s/deployment.yaml
+# 9. Update Kubernetes manifests with the correct ACR login server
+echo "Updating Kubernetes manifests with the ACR login server..."
+for file in k8s/*.yaml; do
+  # Using perl for cross-platform in-place replacement.
+  # This replaces the placeholder in any file that contains it.
+  perl -pi -e "s#<ACR_LOGIN_SERVER>#$ACR_LOGIN_SERVER#g" "$file"
+done
 
-# 7. Deploy to AKS
-echo "Deploying to AKS..."
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/service.yaml
+# 10. Deploy all services and ingress rules to AKS
+echo "Deploying all applications and services to AKS..."
+kubectl apply -f k8s/
 
-echo "========================================="
-echo "Deployment initiated successfully!"
-echo "Run the following command to get your application's Public IP:"
-echo "kubectl get service spring-boot-app-service --watch"
-echo "========================================="
+echo "======================================================================"
+echo " Deployment Complete! Next Steps:"
+echo "======================================================================"
+echo
+echo "1. Get your Ingress Controller's Public IP. It may take a minute."
+echo "   Run this command and wait for the 'EXTERNAL-IP' to appear:"
+echo "   ------------------------------------------------------------------"
+echo "   kubectl get service -n ingress-basic ingress-nginx-controller --watch"
+echo "   ------------------------------------------------------------------"
+echo
+echo "2. Once you have the IP, map it to the hostnames in your local hosts file."
+echo "   For macOS/Linux, edit /etc/hosts. For Windows, C:\Windows\System32\drivers\etc\hosts"
+echo "   Add these lines (replace <INGRESS_IP> with the actual IP):"
+echo "   ------------------------------------------------------------------"
+echo "   <INGRESS_IP> app.example.com"
+echo "   <INGRESS_IP> api.example.com"
+echo "   ------------------------------------------------------------------"
+echo
+echo "3. Access your different services in the browser:"
+echo "   - Main App:      http://app.example.com"
+echo "   - Service A (Web): http://api.example.com/hello"
+echo "   - Service B (API): http://api.example.com/api"
+echo "   - Service C (Web): http://api.example.com/web"
+echo "   - Service D (Info):http://api.example.com/info"
+echo "   - Service E (Echo):http://api.example.com/echo"
+echo
+echo "4. Access your Grafana Dashboard for monitoring:"
+echo "   Run this command to port-forward Grafana to your local machine:"
+echo "   ------------------------------------------------------------------"
+echo "   kubectl port-forward -n monitoring service/prometheus-grafana 3000:80"
+echo "   ------------------------------------------------------------------"
+echo "   Then, open http://localhost:3000 in your browser."
+echo "   Login with username 'admin' and password 'prom-operator'."
+echo
+echo "======================================================================"
