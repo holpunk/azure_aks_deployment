@@ -1,0 +1,54 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-and-monitoring
+  namespace: spring-boot-app-ns
+spec:
+  podSelector:
+    matchLabels:
+      app: spring-boot-app # Apply this policy to pods with this label
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow ingress from NGINX Ingress Controller
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: ingress-basic # Selects the ingress-basic namespace
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx # Selects NGINX Ingress Controller pods
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Allow ingress from Prometheus (for scraping metrics)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring # Selects the monitoring namespace
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus # Selects Prometheus pods
+      ports:
+        - protocol: TCP
+          port: 8080
+  # Allow egress to DNS and monitoring
+  # By default, if no egress rules are specified, all egress is allowed.
+  # But with policyTypes: [Ingress, Egress], if egress is empty, it means deny all.
+  # So we explicitly allow necessary egress.
+  egress:
+    # Allow DNS resolution
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow egress to monitoring (e.g., if app pushes logs/metrics)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring

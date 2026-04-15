@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-services-ingress
+  namespace: api-services-ns
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: "api.example.com"
+    http:
+      paths:
+      - path: /hello(/|$)(.*)
+        pathType: Prefix
+        backend:
+          service:
+            name: service-a-service
+            port:
+              number: 80
+      - path: /api(/|$)(.*)
+        pathType: Prefix
+        backend:
+          service:
+            name: service-b-service
+            port:
+              number: 8080
+      - path: /web(/|$)(.*)
+        pathType: Prefix
+        backend:
+          service:
+            name: service-c-service
+            port:
+              number: 80
+      - path: /info(/|$)(.*)
+        pathType: Prefix
+        backend:
+          service:
+            name: service-d-service
+            port:
+              number: 80
+      - path: /echo(/|$)(.*)
+        pathType: Prefix
+        backend:
+          service:
+            name: service-e-service
+            port:
+              number: 8080

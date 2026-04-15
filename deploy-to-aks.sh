@@ -38,28 +38,43 @@ if ! [ -x "$(command -v helm)" ]; then
   curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 fi
 
-# 6. Add and install the NGINX Ingress Controller via Helm
+# 6. Create Namespaces
+echo "Creating Kubernetes Namespaces..."
+kubectl create namespace spring-boot-app-ns --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace api-services-ns --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace ingress-basic --dry-run=client -o yaml | kubectl apply -f -
+kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+
+# Label namespaces for Network Policies
+kubectl label namespace ingress-basic name=ingress-basic --overwrite
+kubectl label namespace monitoring name=monitoring --overwrite
+
+# 7. Add and install the NGINX Ingress Controller via Helm
 echo "Installing NGINX Ingress Controller..."
 helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
 helm repo update
 helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
-  --namespace ingress-basic --create-namespace \
+  --namespace ingress-basic \
   --set controller.replicaCount=2 \
   --set controller.nodeSelector."kubernetes\.io/os"=linux \
   --set defaultBackend.nodeSelector."kubernetes\.io/os"=linux
 
-# 7. Add and install the Prometheus and Grafana monitoring stack
+# 8. Add and install the Prometheus and Grafana monitoring stack
 echo "Installing Prometheus and Grafana..."
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
-  --namespace monitoring --create-namespace
+  --namespace monitoring \
+  --set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=false \
+  --set prometheus.prometheusSpec.podMonitorSelectorNilUsesHelmValues=false \
+  --set prometheus.prometheusSpec.probeSelectorNilUsesHelmValues=false \
+  --set prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=false
 
-# 8. Build the main Spring Boot Docker image
+# 9. Build the main Spring Boot Docker image
 echo "Building Docker image for the main application..."
 az acr build --registry $ACR_NAME --image $IMAGE_NAME:latest .
 
-# 9. Update Kubernetes manifests with the correct ACR login server
+# 10. Update Kubernetes manifests with the correct ACR login server
 echo "Updating Kubernetes manifests with the ACR login server..."
 for file in k8s/*.yaml; do
   # Using perl for cross-platform in-place replacement.
@@ -67,8 +82,9 @@ for file in k8s/*.yaml; do
   perl -pi -e "s#<ACR_LOGIN_SERVER>#$ACR_LOGIN_SERVER#g" "$file"
 done
 
-# 10. Deploy all services and ingress rules to AKS
+# 11. Deploy all services and ingress rules to AKS
 echo "Deploying all applications and services to AKS..."
+# Apply all K8s manifests. kubectl will use the 'namespace' field in each resource.
 kubectl apply -f k8s/
 
 echo "======================================================================"
