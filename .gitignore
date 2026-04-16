@@ -115,3 +115,5 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+application/.gitattributes
+.gitignore
