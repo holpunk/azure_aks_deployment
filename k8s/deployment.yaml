@@ -20,6 +20,9 @@ spec:
         image: <ACR_LOGIN_SERVER>/spring-boot-app:latest
         ports:
         - containerPort: 8080
+        env:
+        - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+          value: "<APPLICATIONINSIGHTS_CONNECTION_STRING>"
         resources:
           requests:
             memory: "512Mi"

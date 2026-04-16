@@ -9,6 +9,7 @@ This project provisions and configures the following components:
 - **Azure Kubernetes Service (AKS)**: A managed Kubernetes cluster where the application services will run.
 - **Azure Container Registry (ACR)**: A private Docker registry to store the application images.
 - **Azure Log Analytics Workspace**: Centralized logging and monitoring for the AKS cluster.
+- **Azure Application Insights**: Application Performance Management (APM) for the Spring Boot application, providing distributed tracing and deep telemetry.
 - **NGINX Ingress Controller**: A robust Ingress controller to manage all external traffic and route it to the appropriate services based on hostname and path.
 - **Prometheus & Grafana**: A complete monitoring stack to scrape metrics from the cluster and applications, and visualize them in comprehensive dashboards.
 

@@ -27,6 +27,7 @@ RESOURCE_GROUP=$(terraform -chdir=terraform output -raw resource_group_name)
 ACR_NAME=$(terraform -chdir=terraform output -raw acr_name)
 CLUSTER_NAME=$(terraform -chdir=terraform output -raw kubernetes_cluster_name)
 ACR_LOGIN_SERVER=$(terraform -chdir=terraform output -raw acr_login_server)
+APP_INSIGHTS_CONNECTION_STRING=$(terraform -chdir=terraform output -raw app_insights_connection_string)
 
 # 4. Get AKS credentials to use with kubectl
 echo "Getting AKS Credentials..."
@@ -74,12 +75,12 @@ helm upgrade --install prometheus prometheus-community/kube-prometheus-stack \
 echo "Building Docker image for the main application..."
 az acr build --registry $ACR_NAME --image $IMAGE_NAME:latest .
 
-# 10. Update Kubernetes manifests with the correct ACR login server
-echo "Updating Kubernetes manifests with the ACR login server..."
+# 10. Update Kubernetes manifests with configuration
+echo "Updating Kubernetes manifests with configuration..."
 for file in k8s/*.yaml; do
   # Using perl for cross-platform in-place replacement.
-  # This replaces the placeholder in any file that contains it.
   perl -pi -e "s#<ACR_LOGIN_SERVER>#$ACR_LOGIN_SERVER#g" "$file"
+  perl -pi -e "s#<APPLICATIONINSIGHTS_CONNECTION_STRING>#$APP_INSIGHTS_CONNECTION_STRING#g" "$file"
 done
 
 # 11. Deploy all services and ingress rules to AKS
